@@ -11,13 +11,21 @@ function useBillingState() {
   const portal = useAuthClientAction(client => client.customer.portal)
   const customerState = useAuthClientAction(client => client.customer.state)
 
-  watchEffect(() => {
-    if (!loggedIn.value || customerState.status.value !== 'idle') {
+  watch([loggedIn, () => customerState.status.value], ([isLoggedIn, status], _, onCleanup) => {
+    if (!isLoggedIn || status === 'pending') {
+      return
+    }
+
+    if (status === 'error') {
+      const retryTimeout = setTimeout(() => {
+        customerState.execute()
+      }, 1500)
+      onCleanup(() => clearTimeout(retryTimeout))
       return
     }
 
     customerState.execute()
-  })
+  }, { immediate: true })
 
   const isSubscribed = computed(() => {
     const data = customerState.data.value as { activeSubscriptions?: unknown } | undefined
